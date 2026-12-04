@@ -1,4 +1,4 @@
-package com.thelightphone.wikipedia
+package com.mortimort.wikipedia
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,8 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.input.TextFieldState
-import com.thelightphone.sdk.rememberKeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,15 +21,16 @@ import androidx.compose.ui.text.style.TextAlign
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightFullscreenModal
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightTextField
 import com.thelightphone.sdk.ui.lightClickable
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
-import com.thelightphone.sdk.ui.LightTextInputEditor
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -220,9 +219,7 @@ class WikipediaHomeScreen(sealedActivity: SealedLightActivity) :
         onOpenRecent: (String) -> Unit = {},
         showRecents: Boolean = true,
     ) {
-        var recentsExpanded by remember { mutableStateOf(false) }
-        val searchState = remember { TextFieldState("") }
-        val kbFlow = rememberKeyboardOptions()
+        var query by remember { mutableStateOf("") }
 
         LightTheme(colors = LightThemeController.colors.value) {
             Box(
@@ -230,28 +227,39 @@ class WikipediaHomeScreen(sealedActivity: SealedLightActivity) :
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                // Search editor — title states the action ("Search"), the field is
-                // the primary interaction.
-                LightTextInputEditor(
-                    title = "Search Wikipedia",
-                    state = searchState,
-                    keyboardOptionsFlow = kbFlow,
-                    onSubmit = { result: CharSequence ->
-                        val q = result.toString().trim()
-                        if (q.isNotBlank()) {
-                            onSearchSubmitted(q)
-                        }
+                // Search field — taps open the system keyboard editor (or the
+                // SDK's fallback editor when no keyboard app is installed).
+                LightTextField(
+                    label = "Search",
+                    value = query,
+                    placeholder = "Search Wikipedia",
+                    onClick = {
+                        editText(
+                            title = "Search Wikipedia",
+                            text = query,
+                            singleLine = true,
+                            submitIcon = LightIcons.SEARCH,
+                            showBackButton = false,
+                            leftBottomBarItem = LightBarButton.LightIcon(
+                                icon = LightIcons.SETTINGS,
+                                onClick = onSettingsClick,
+                                contentDescription = "Settings",
+                            ),
+                            onResult = { result ->
+                                if (result is LightTextEditResult.Submitted) {
+                                    val q = result.text.trim()
+                                    if (q.isNotBlank()) {
+                                        query = q
+                                        onSearchSubmitted(q)
+                                    }
+                                }
+                            },
+                        )
                     },
-                    onBack = { /* stay on this screen */ },
-                    showBackButton = false,
-                    submitIcon = LightIcons.SEARCH,
-                    singleLine = true,
-                    leftBottomBarItem = LightBarButton.LightIcon(
-                        icon = LightIcons.SETTINGS,
-                        onClick = onSettingsClick,
-                        contentDescription = "Settings",
-                    ),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2f.gridUnitsAsDp())
+                        .padding(top = 2f.gridUnitsAsDp()),
                 )
 
                 // Recents icon in bottom right.
@@ -289,7 +297,7 @@ class WikipediaHomeScreen(sealedActivity: SealedLightActivity) :
         }
     }
 
-    /** Search input screen using the SDK's LightTextInputEditor. */
+    /** Search input screen using the SDK's full-screen text editor. */
     @Composable
     fun SearchInputContent(
         currentQuery: String,
@@ -298,19 +306,49 @@ class WikipediaHomeScreen(sealedActivity: SealedLightActivity) :
         onBack: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
-        val textFieldState = remember { TextFieldState(currentQuery) }
-        val kbFlow = rememberKeyboardOptions()
+        var query by remember(editorKey) { mutableStateOf(currentQuery) }
 
-        LightTextInputEditor(
-            title = "Search Wikipedia",
-            state = textFieldState,
-            onSubmit = { query -> onSearchSubmitted(query.toString()) },
-            onBack = onBack,
-            keyboardOptionsFlow = kbFlow,
-            modifier = modifier.fillMaxSize(),
-            submitLabel = "SEARCH",
-            submitIcon = LightIcons.SEARCH,
-            editorKey = editorKey,
-        )
+        Column(modifier = modifier.fillMaxSize()) {
+            LightTopBar(
+                leftButton = LightBarButton.LightIcon(
+                    icon = LightIcons.BACK,
+                    onClick = onBack,
+                    contentDescription = "Back",
+                ),
+                center = LightTopBarCenter.Text("Search Wikipedia"),
+                modifier = Modifier.padding(bottom = 0.25f.gridUnitsAsDp()),
+            )
+            LightTextField(
+                label = "Search",
+                value = query,
+                placeholder = "Search Wikipedia",
+                onClick = {
+                    editText(
+                        title = "Search Wikipedia",
+                        text = query,
+                        singleLine = true,
+                        submitLabel = "SEARCH",
+                        submitIcon = LightIcons.SEARCH,
+                        onResult = { result ->
+                            when (result) {
+                                is LightTextEditResult.Submitted -> {
+                                    val q = result.text.trim()
+                                    if (q.isNotBlank()) {
+                                        query = q
+                                        onSearchSubmitted(q)
+                                    }
+                                }
+                                is LightTextEditResult.Cancelled -> onBack()
+                                else -> {}
+                            }
+                        },
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2f.gridUnitsAsDp())
+                    .padding(top = 1f.gridUnitsAsDp()),
+            )
+        }
     }
 }

@@ -1,4 +1,4 @@
-package com.thelightphone.wikipedia
+package com.mortimort.wikipedia
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

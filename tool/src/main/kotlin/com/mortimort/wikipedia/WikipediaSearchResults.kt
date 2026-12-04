@@ -1,4 +1,4 @@
-package com.thelightphone.wikipedia
+package com.mortimort.wikipedia
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

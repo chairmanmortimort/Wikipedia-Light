@@ -1,4 +1,4 @@
-package com.thelightphone.wikipedia
+package com.mortimort.wikipedia
 
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint

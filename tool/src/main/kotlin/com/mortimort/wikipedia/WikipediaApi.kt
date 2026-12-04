@@ -1,4 +1,4 @@
-package com.thelightphone.wikipedia
+package com.mortimort.wikipedia
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
